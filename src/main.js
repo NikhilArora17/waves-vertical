@@ -6,7 +6,12 @@ const noise = new Noise();
 let scene, camera, renderer;
 const lines = [];
 let lineCount = 45;
-let segmentCount = 150;
+
+// 🔧 control the gap between dots (in pixels)
+let dotSpacing = 6;
+
+// (optional) control dot size here too
+let dotSize = 1.7;
 
 let width = window.innerWidth;
 let height = window.innerHeight;
@@ -39,7 +44,7 @@ function init() {
 
   const material = new THREE.PointsMaterial({
     color: 0x6C6F7C,
-    size: 2.2,
+    size: dotSize,
     sizeAttenuation: true,
     transparent: true,
     opacity: 0.4,
@@ -51,8 +56,8 @@ function init() {
 
   for (let i = 0; i < lineCount; i++) {
     const geometry = new THREE.BufferGeometry();
-    const positions = new Float32Array(segmentCount * 3);
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    // placeholder; we’ll resize per frame based on spacing
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
     const points = new THREE.Points(geometry, material.clone());
     points.userData.index = i;
     lines.push(points);
@@ -102,16 +107,14 @@ function animate(time) {
   renderer.clearColor();
 
   lines.forEach((points, lineIndex) => {
-    const geometry = points.geometry;
-    const positions = geometry.attributes.position.array;
-
     const baseX = 0;
-    const amplitude = 150 + lineIndex * 18;
+    const amplitude = 100 + lineIndex * 15;
 
     const phaseShift = lineIndex * 0.2;
     const horizontalOffset = Math.sin(t * 2 + phaseShift) * 12;
     const verticalJitter = Math.sin(t * 1.5 + phaseShift) * 5;
 
+    // keep it VERTICAL (bottom → top)
     const p0 = new THREE.Vector3(baseX + horizontalOffset, sharedBottomY + verticalJitter, 0);
     const p4 = new THREE.Vector3(baseX + horizontalOffset, sharedTopY + verticalJitter, 0);
 
@@ -123,9 +126,23 @@ function animate(time) {
     }
 
     const curve = new THREE.CatmullRomCurve3([p0, ...midPoints, p4]);
-    const curvePoints = curve.getPoints(segmentCount - 1);
 
-    for (let j = 0; j < segmentCount; j++) {
+    // 🔑 spacing-based sampling
+    const curveLength = curve.getLength();
+    const pointCount = Math.max(2, Math.floor(curveLength / dotSpacing)); // at least 2 points
+    const curvePoints = curve.getSpacedPoints(pointCount);
+
+    // resize buffer if needed
+    const attr = points.geometry.getAttribute('position');
+    if (!attr || attr.count !== curvePoints.length) {
+      points.geometry.setAttribute(
+        'position',
+        new THREE.BufferAttribute(new Float32Array(curvePoints.length * 3), 3)
+      );
+    }
+    const positions = points.geometry.attributes.position.array;
+
+    for (let j = 0; j < curvePoints.length; j++) {
       const p = curvePoints[j];
       const idx = j * 3;
       positions[idx] = p.x;
@@ -133,9 +150,9 @@ function animate(time) {
       positions[idx + 2] = 0;
     }
 
-    geometry.attributes.position.needsUpdate = true;
+    points.geometry.attributes.position.needsUpdate = true;
 
-    const centerIndex = Math.floor(segmentCount / 2);
+    const centerIndex = Math.floor(curvePoints.length / 2);
     const cy = curvePoints[centerIndex].y;
     const distToCenter = Math.abs(cy);
     const fade = 1.0 - Math.min(distToCenter / maxDist, 1);

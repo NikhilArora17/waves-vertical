@@ -19,10 +19,23 @@
       top: 0;
       left: 0;
     }
+
+    /* center logo */
+    #logo {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10; /* make sure it's above the canvas */
+      width: 50px; /* adjust size as needed */
+      height: auto;
+      pointer-events: none; /* clicks pass through */
+    }
   </style>
 </head>
 <body>
   <canvas id="canvas"></canvas>
+  <img id="logo" src="logo.png" alt="Logo">
   <script type="module" src="src/main.js"></script>
 </body>
 </html>
