@@ -40,7 +40,7 @@ function init() {
   });
   renderer.setSize(width, height);
   renderer.autoClearColor = false;
-  renderer.setClearColor(0xffffff, 0.05);
+  renderer.setClearColor(0x000000, 0.00);
 
   const material = new THREE.PointsMaterial({
     color: 0x6C6F7C,
